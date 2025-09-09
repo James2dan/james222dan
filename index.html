@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食谱营养分析</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            font-family: Arial, sans-serif;
+            height: 100vh;
+            background-color: #f5f5f5;
+            overflow: hidden; /* 初始隐藏滚动条 */
+        }
+
+        /* 添加抖动动画效果 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        /* 登录表单样式 - 新增 */
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7); /* 半透明黑色背景 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000; /* 确保在最上层 */
+            backdrop-filter: blur(5px); /* 背景模糊效果 */
+            padding: 20px; /* 防止边缘溢出 */
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        /* 容器设置为相同尺寸 */
+        .login-image, .login-form {
+            width: 350px;
+            height: 450px; /* 统一高度 */
+            margin: 0; /* 确保没有默认外边距 */
+            box-sizing: border-box; /* 确保padding不影响整体尺寸 */
+        }
+
+        .login-image {
+            background-color: white;
+            padding: 10px;
+            border-radius: 12px 0 0 12px; /* 只保留左侧圆角 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden; /* 确保图片不会超出容器 */
+        }
+
+        .login-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 等比例缩放图片，保持完整显示 */
+            display: block;
+            border-radius: 8px; /* 图片自身也可加轻微圆角 */
+        }
+
+        .login-overlay::after {
+            display: none; /* 隐藏分隔线 */
+        }
+        
+        .login-form {
+            padding: 30px;
+            background-color: white; /* 表单也用白色背景 */
+            border-radius: 0 12px 12px 0; /* 只保留右侧圆角 */
+        }
+
+        .login-form h2 {
+            margin-bottom: 25px;
+            color: #333;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: bold;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            background-color: rgba(255, 255, 255, 0.8);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 20px;
+        }
+
+        .login-btn:hover {
+            background-color: #45a049;
+        }
+
+        .error-message {
+            color: #ff4444;
+            margin-top: 15px;
+            height: 20px;
+            text-align: center;
+        }
+
+        /* 侧边栏样式 */
+        .sidebar {
+            width: 220px;
+            background-color: #333;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            position: relative;
+        }
+
+        .sidebar h2 {
+            margin-bottom: 30px;
+            font-size: 22px;
+            text-align: center;
+            margin-top: 50px;
+        }
+
+        .nav-link {
+            padding: 12px 20px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+
+        .nav-link:hover {
+            background-color: #555;
+        }
+
+        .auth-buttons {
+            position: absolute;
+            top: 20px;
+            left: 50px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .auth-button {
+            padding: 8px 12px;
+            font-size: 14px;
+            border: none;
+            border-radius: 4px;
+            background-color: #4CAF50;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .auth-button:hover {
+            background-color: #45a049;
+        }
+
+        /* 主内容区域样式 */
+        .content {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+
+        /* 主标题样式 */
+        .main-title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #4CAF50;
+        }
+
+        /* 每日食谱轮播样式 */
+        .weekly-carousel {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .week-label {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .carousel-container {
+            width: 100%;
+            height: 700px;
+            overflow: hidden;
+            position: relative;
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: #f9f9f9;
+            box-shadow: 0 0 10px rgba(0,0,0,0.05) inset;
+            padding: 0;
+        }
+
+        .carousel-photos {
+            display: flex;
+            height: 100%;
+            transition: transform 0.5s ease;
+        }
+
+        .carousel-photo {
+            min-width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            max-width: 100%;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+
+        /* 轮播指示器样式 */
+        .carousel-indicator {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 80px;
+            background-color: rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            z-index: 10;
+            user-select: none;
+        }
+
+        .carousel-indicator:hover {
+            background-color: rgba(0,0,0,0.2);
+        }
+
+        .indicator-left {
+            left: 0;
+        }
+
+        .indicator-right {
+            right: 0;
+        }
+
+        /* 轮播控制按钮 */
+        .carousel-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .carousel-buttons button {
+            margin-top: 0;
+            background-color: #333;
+        }
+
+        .carousel-buttons button:hover {
+            background-color: #555;
+        }
+
+        /* 输入区域样式 */
+        .input-section {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            resize: vertical;
+            font-size: 14px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        /* 结果区域样式 */
+        .result-section {
+            margin-top: 30px;
+        }
+
+        h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        /* 表格样式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        /* 提示文本样式 */
+        .input-hint {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+            margin-bottom: 10px;
+            display: block;
+        }
+        
+        /* 数量参考指南样式 */
+        .quantity-guide {
+            font-size: 12px;
+            color: #444;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f0f8ff;
+            border-radius: 4px;
+            border-left: 3px solid #4CAF50;
+        }
+        
+        /* 总计行样式 */
+        .total-row {
+            background-color: #e8f4f8;
+            font-weight: bold;
+        }
+        
+        /* 推荐摄入量样式 */
+        .recommendation {
+            font-size: 14px;
+            color: #666;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+        }
+        
+        /* 未识别项目样式 */
+        .unknown-item {
+            color: #888;
+            font-style: italic;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .login-overlay {
+                flex-direction: column;
+            }
+            
+            .login-image, .login-form {
+                width: 90%;
+                height: auto;
+            }
+            
+            .login-image {
+                border-radius: 12px 12px 0 0;
+            }
+            
+            .login-form {
+                border-radius: 0 0 12px 12px;
+            }
+            
+            body {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                flex-direction: row;
+                justify-content: space-around;
+                position: static;
+            }
+            .auth-buttons {
+                position: static;
+                margin-top: 20px;
+                justify-content: center;
+            }
+            .content {
+                padding: 20px;
+            }
+            .main-title {
+                font-size: 24px;
+            }
+            .carousel-container {
+                height: 300px;
+                max-width: 100%;
+                padding: 0;
+            }
+            .carousel-indicator {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 登录表单覆盖层 - 新增 -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-image">
+             <img src="images\登录.jpeg" alt="登录图片"></div>
+        <div class="login-form">
+            <h2>请登录</h2>
+            <div class="form-group">
+                <label for="username">用户名</label>
+                <input type="text" id="username" placeholder="输入用户名" required>
+            </div>
+            <div class="form-group">
+                <label for="password">密码</label>
+                <input type="password" id="password" placeholder="输入密码" required>
+            </div>
+            <button class="login-btn" onclick="authenticateUser()">登录</button>
+            <div class="error-message" id="errorMessage"></div>
+        </div>
+    </div>
+    
+
+    <!-- 侧边导航栏 -->
+    <div class="sidebar">
+        <h2>导航栏</h2>
+        <div class="nav-link" onclick="showSection('input')">食谱输入</div>
+        <div class="nav-link" onclick="showSection('analysis')">营养分析</div>
+        <div class="nav-link" onclick="showSection('about')">关于</div>
+        <div class="auth-buttons">
+            <button class="auth-button" onclick="login()">登录</button>
+            <button class="auth-button" onclick="register()">注册</button>
+        </div>
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="content">
+        <!-- 加粗主标题 -->
+        <h1 class="main-title">食物营养分析</h1>
+        
+        <!-- 输入区域 -->
+        <div id="input" class="section">
+            <!-- 每日推荐食谱轮播 -->
+            <div class="weekly-carousel">
+                <div class="week-label">第 <span id="currentDay">1</span> 天推荐食谱图</div>
+                <div class="carousel-container">
+                    <div class="carousel-indicator indicator-left" onclick="switchDay(-1)">❮</div>
+                    <div class="carousel-photos" id="carouselPhotos">
+                        <!-- 照片由JS动态生成 -->
+                    </div>
+                    <div class="carousel-indicator indicator-right" onclick="switchDay(1)">❯</div>
+                </div>
+                <div class="carousel-buttons">
+                    <button onclick="switchDay(-1)">前一天</button>
+                    <button onclick="switchDay(1)">后一天</button>
+                </div>
+            </div>
+            
+            <!-- 食材输入区域 -->
+            <div class="input-section">
+                <label for="recipeInput">请输入你的食材（每行一项）:</label>
+                <div class="input-hint">
+                    支持多种输入格式：<br>
+                    1个苹果、一个鸡蛋、2碗米饭、两碗米饭、3两牛肉、牛奶、青菜500克、100g猪肉<br>
+                    系统会自动识别数量和单位，不输入数量默认为1份
+                </div>
+                
+                <div class="quantity-guide">
+                    <strong>食材定量参考：</strong><br>
+                    - 1个鸡蛋 ≈ 50克 | 1碗米饭 ≈ 150克 | 1两肉 ≈ 50克<br>
+                    - 1杯牛奶 ≈ 250克 | 1个苹果 ≈ 150克 | 1份青菜 ≈ 100克<br>
+                    - 液体食物（牛奶等）：1杯≈250ml，1瓶≈500ml
+                </div>
+                
+                <textarea id="recipeInput" placeholder="请在此输入您的食谱..."></textarea>
+                <button onclick="analyzeRecipe()">分析营养元素</button>
+            </div>
+        </div>
+
+        <!-- 营养分析结果区域 -->
+        <div id="analysis" class="section" style="display:none;">
+            <h3>营养分析结果</h3>
+            <div class="result-section" id="resultContainer">
+                <p>请在上方输入食谱后点击“分析营养元素”。</p>
+            </div>
+        </div>
+
+        <!-- 关于页面 -->
+        <div id="about" class="section" style="display:none;">
+            <h3>关于</h3>
+            <p>这是一个食谱营养分析网页，内置常见食物营养数据，支持灵活的输入格式。</p>
+        </div>
+    </div>
+
+    <script>
+        // 登录验证功能 - 优化
+        function authenticateUser() {
+            // 获取DOM元素
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const errorMessage = document.getElementById('errorMessage');
+            const loginOverlay = document.getElementById('loginOverlay');
+            
+            // 验证元素是否存在
+            if (!usernameInput || !passwordInput || !errorMessage || !loginOverlay) {
+                alert('登录组件加载失败，请刷新页面');
+                return;
+            }
+            
+            // 获取输入值
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value.trim();
+            
+            // 验证输入
+            if (!username || !password) {
+                errorMessage.textContent = '请输入用户名和密码';
+                usernameInput.classList.add('shake');
+                passwordInput.classList.add('shake');
+                setTimeout(() => {
+                    usernameInput.classList.remove('shake');
+                    passwordInput.classList.remove('shake');
+                }, 500);
+                return;
+            }
+            
+            // 简单验证（实际项目中应替换为后端API验证）
+            if (username === 'admin' && password === '123456') {
+                // 登录成功，隐藏登录层
+                errorMessage.textContent = '';
+                loginOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    loginOverlay.style.display = 'none';
+                    document.body.style.overflow = 'auto'; // 允许页面滚动
+                }, 300);
+            } else {
+                // 登录失败，显示错误信息
+                errorMessage.textContent = '用户名或密码错误，请重试';
+                usernameInput.classList.add('shake');
+                passwordInput.classList.add('shake');
+                setTimeout(() => {
+                    usernameInput.classList.remove('shake');
+                    passwordInput.classList.remove('shake');
+                }, 500);
+            }
+        }
+
+        // 添加键盘回车登录支持
+        document.addEventListener('DOMContentLoaded', () => {
+            const passwordInput = document.getElementById('password');
+            if (passwordInput) {
+                passwordInput.addEventListener('keyup', function(event) {
+                    if (event.key === 'Enter') {
+                        authenticateUser();
+                    }
+                });
+            }
+        });
+
+        // 前端内置食物营养数据库
+        const foodNutritionDB = [
+            {
+                name: "鸡蛋",
+                keywords: ["鸡蛋", "蛋", "鸡蛋羹", "煎蛋", "炒蛋", "水煮蛋"],
+                nutrients: {
+                    "热量(kcal)": 144,
+                    "蛋白质(g)": 13.3,
+                    "脂肪(g)": 8.8,
+                    "碳水化合物(g)": 2.8,
+                    "胆固醇(mg)": 585
+                },
+                unitWeight: 50,
+                units: ["个", "只", "枚"]
+            },
+            {
+                name: "米饭",
+                keywords: ["米饭", "米", "白米饭", "蒸米饭"],
+                nutrients: {
+                    "热量(kcal)": 116,
+                    "蛋白质(g)": 2.6,
+                    "脂肪(g)": 0.3,
+                    "碳水化合物(g)": 25.9,
+                    "膳食纤维(g)": 0.4
+                },
+                unitWeight: 150,
+                units: ["碗", "份", "勺"]
+            },
+            // 其他食物数据...
+            {
+                name: "牛肉",
+                keywords: ["牛肉", "牛", "牛里脊", "牛腩", "瘦牛肉", "牛排"],
+                nutrients: {
+                    "热量(kcal)": 125,
+                    "蛋白质(g)": 20.2,
+                    "脂肪(g)": 2.3,
+                    "碳水化合物(g)": 1.2,
+                    "铁(mg)": 2.8
+                },
+                unitWeight: 50,
+                units: ["两", "克", "g", "份", "块"]
+            },
+            {
+                name: "牛奶",
+                keywords: ["牛奶", "牛乳", "鲜奶", "纯牛奶", "鲜牛奶"],
+                nutrients: {
+                    "热量(kcal)": 54,
+                    "蛋白质(g)": 3.0,
+                    "脂肪(g)": 3.2,
+                    "碳水化合物(g)": 3.4,
+                    "钙(mg)": 104
+                },
+                unitWeight: 250,
+                unitConversions: { "杯": 250, "瓶": 500, "盒": 250 },
+                units: ["杯", "瓶", "盒", "克", "ml", "毫升"]
+            },
+            {
+                name: "苹果",
+                keywords: ["苹果", "苹", "红苹果", "青苹果", "蛇果"],
+                nutrients: {
+                    "热量(kcal)": 52,
+                    "蛋白质(g)": 0.2,
+                    "脂肪(g)": 0.2,
+                    "碳水化合物(g)": 14.0,
+                    "维生素C(mg)": 4.6
+                },
+                unitWeight: 150,
+                units: ["个", "只", "克", "g"]
+            },
+            {
+                name: "青菜",
+                keywords: ["青菜", "蔬菜", "绿叶菜", "小白菜", "菠菜", "生菜"],
+                nutrients: {
+                    "热量(kcal)": 23,
+                    "蛋白质(g)": 1.5,
+                    "脂肪(g)": 0.3,
+                    "碳水化合物(g)": 4.0,
+                    "维生素C(mg)": 36
+                },
+                unitWeight: 100,
+                units: ["份", "棵", "把", "克", "g"]
+            },
+            {
+                name: "猪肉",
+                keywords: ["猪肉", "猪", "瘦肉", "五花肉", "猪里脊"],
+                nutrients: {
+                    "热量(kcal)": 143,
+                    "蛋白质(g)": 20.3,
+                    "脂肪(g)": 6.2,
+                    "碳水化合物(g)": 1.5,
+                    "铁(mg)": 3.0
+                },
+                unitWeight: 50,
+                units: ["两", "克", "g", "份", "块"]
+            },
+            {
+                name: "鸡肉",
+                keywords: ["鸡肉", "鸡", "鸡胸肉", "鸡腿", "去皮鸡肉"],
+                nutrients: {
+                    "热量(kcal)": 133,
+                    "蛋白质(g)": 20.3,
+                    "脂肪(g)": 5.0,
+                    "碳水化合物(g)": 0.7,
+                    "锌(mg)": 1.0
+                },
+                unitWeight: 50,
+                units: ["两", "克", "g", "份", "块"]
+            }
+        ];
+
+        // 每日推荐摄入量
+        const dailyRecommendations = {
+            "热量(kcal)": 2000,
+            "蛋白质(g)": 60,
+            "脂肪(g)": 65,
+            "碳水化合物(g)": 300
+        };
+
+        // 中文数字映射表
+        const quantityWords = {
+            "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+            "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
+            "十一": 11, "十二": 12, "十三": 13, "十四": 14, "十五": 15,
+            "二十": 20, "三十": 30, "四十": 40, "五十": 50,
+            "半": 0.5, "两": 2
+        };
+
+        // 单位转换表
+        const unitConversions = {
+    "个": 1, "杯": 1, "碗": 1, "两": 50, 
+    "克": 1, "g": 1, "千克": 1000, "kg": 1000,
+    "毫升": 1, "ml": 1, "升": 1000, "l": 1000, "斤": 500
+};
+
+        // 显示指定区域
+        function showSection(sectionId) {
+            const sections = document.querySelectorAll('.section');
+            sections.forEach(sec => {
+                sec.style.display = (sec.id === sectionId) ? 'block' : 'none';
+            });
+        }
+
+        // 解析中文数字
+        function parseChineseNumber(text) {
+            for (const word in quantityWords) {
+                if (text.startsWith(word)) {
+                    return {
+                        number: quantityWords[word],
+                        remainingText: text.substring(word.length)
+                    };
+                }
+            }
+            return null;
+        }
+
+        // 解析用户输入
+        function parseInput(inputText) {
+            const items = inputText.split('\n').filter(item => item.trim() !== '');
+            const parsedItems = [];
+            
+            items.forEach(item => {
+                let amount = 1;
+                let unit = '份';
+                let name = item.trim();
+                let originalItem = item.trim();
+                let parsed = false;
+                
+                const numberMatch = item.match(/^(\d+)([个两克碗杯gkg千克毫升ml升l份只枚棵把块])/);
+                if (numberMatch) {
+                    amount = parseFloat(numberMatch[1]);
+                    unit = numberMatch[2];
+                    name = item.replace(numberMatch[0], '').trim();
+                    parsed = true;
+                } else {
+                    const chineseNum = parseChineseNumber(item);
+                    if (chineseNum) {
+                        amount = chineseNum.number;
+                        const unitMatch = chineseNum.remainingText.match(/^([个两克碗杯gkg千克毫升ml升l份只枚棵把块])/);
+                        if (unitMatch) {
+                            unit = unitMatch[0];
+                            name = chineseNum.remainingText.replace(unitMatch[0], '').trim();
+                        } else {
+                            name = chineseNum.remainingText.trim();
+                        }
+                        parsed = true;
+                    }
+                }
+                
+                if (!parsed) {
+                    const endNumberMatch = item.match(/(\d+)([个两克碗杯gkg千克毫升ml升l份只枚棵把块])$/);
+                    if (endNumberMatch) {
+                        amount = parseFloat(endNumberMatch[1]);
+                        unit = endNumberMatch[2];
+                        name = item.replace(endNumberMatch[0], '').trim();
+                        parsed = true;
+                    }
+                }
+                
+                parsedItems.push({ 
+                    name: name, 
+                    amount: amount, 
+                    unit: unit,
+                    original: originalItem
+                });
+            });
+            
+            return parsedItems;
+        }
+
+        // 匹配食物
+        function findFoodByKeyword(keyword) {
+            if (!keyword) return null;
+            
+            const lowerKeyword = keyword.toLowerCase();
+            
+            let match = foodNutritionDB.find(food => 
+                food.name.toLowerCase() === lowerKeyword || 
+                food.keywords.some(k => k.toLowerCase() === lowerKeyword)
+            );
+            
+            if (!match) {
+                match = foodNutritionDB.find(food => 
+                    food.name.toLowerCase().includes(lowerKeyword) || 
+                    food.keywords.some(k => k.toLowerCase().includes(lowerKeyword))
+                );
+            }
+            
+            return match;
+        }
+
+        // 分析食谱
+        function analyzeRecipe() {
+            const inputText = document.getElementById('recipeInput').value.trim();
+            const resultContainer = document.getElementById('resultContainer');
+            const analysisSection = document.getElementById('analysis');
+
+            if (!inputText) {
+                alert('请先输入食谱内容。');
+                return;
+            }
+
+            const parsedItems = parseInput(inputText);
+            if (parsedItems.length === 0) {
+                alert('无法解析输入内容，请尝试不同的格式');
+                resultContainer.innerHTML = '<p>无法解析输入内容，请参考示例重新输入。</p>';
+                analysisSection.style.display = 'block';
+                return;
+            }
+
+            const analysisResult = [];
+            const totalNutrients = {
+                "热量(kcal)": 0,
+                "蛋白质(g)": 0,
+                "脂肪(g)": 0,
+                "碳水化合物(g)": 0
+            };
+
+            parsedItems.forEach(item => {
+                const food = findFoodByKeyword(item.name);
+                
+                if (food) {
+                    let actualWeight;
+                    
+                    if (['克', 'g', '千克', 'kg', '毫升', 'ml', '升', 'l'].includes(item.unit)) {
+                        actualWeight = item.amount * unitConversions[item.unit];
+                    } else if (food.units && food.units.includes(item.unit)) {
+                        if (food.unitConversions && food.unitConversions[item.unit]) {
+                            actualWeight = item.amount * food.unitConversions[item.unit];
+                        } else {
+                            actualWeight = item.amount * food.unitWeight;
+                        }
+                    } else {
+                        actualWeight = item.amount * food.unitWeight;
+                    }
+                    
+                    const nutrients = {};
+                    Object.keys(food.nutrients).forEach(key => {
+                        const value = (food.nutrients[key] * actualWeight / 100).toFixed(1);
+                        nutrients[key] = value;
+                        
+                        if (totalNutrients.hasOwnProperty(key)) {
+                            totalNutrients[key] += parseFloat(value);
+                        }
+                    });
+                    
+                    analysisResult.push({
+                        食物: food.name,
+                        重量: actualWeight + '克',
+                        数量: item.amount + item.unit,
+                        ...nutrients
+                    });
+                } else {
+                    analysisResult.push({
+                        食物: item.name + '（未识别）',
+                        重量: '未知',
+                        数量: item.amount + item.unit,
+                        "热量(kcal)": "?",
+                        "蛋白质(g)": "?",
+                        "脂肪(g)": "?",
+                        "碳水化合物(g)": "?"
+                    });
+                }
+            });
+
+            Object.keys(totalNutrients).forEach(key => {
+                totalNutrients[key] = totalNutrients[key].toFixed(1);
+            });
+
+            renderResult(analysisResult, totalNutrients);
+            analysisSection.style.display = 'block';
+        }
+
+        // 渲染结果
+        function renderResult(data, totals) {
+            const resultContainer = document.getElementById('resultContainer');
+            
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>食物</th>
+                            <th>数量</th>
+                            <th>重量</th>
+                            <th>热量(kcal)</th>
+                            <th>蛋白质(g)</th>
+                            <th>脂肪(g)</th>
+                            <th>碳水化合物(g)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            data.forEach(item => {
+                html += `
+                    <tr ${item.食物.includes('未识别') ? 'class="unknown-item"' : ''}>
+                        <td>${item.食物}</td>
+                        <td>${item.数量}</td>
+                        <td>${item.重量}</td>
+                        <td>${item['热量(kcal)']}</td>
+                        <td>${item['蛋白质(g)']}</td>
+                        <td>${item['脂肪(g)']}</td>
+                        <td>${item['碳水化合物(g)']}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                    <tr class="total-row">
+                        <td>总计</td>
+                        <td>-</td>
+                        <td>-</td>
+                        <td>${totals['热量(kcal)']}</td>
+                        <td>${totals['蛋白质(g)']}</td>
+                        <td>${totals['脂肪(g)']}</td>
+                        <td>${totals['碳水化合物(g)']}</td>
+                    </tr>
+                </tbody>
+            </table>
+            `;
+            
+            html += `
+                <div class="recommendation">
+                    <p><strong>每日推荐摄入量参考：</strong></p>
+                    <p>热量：${dailyRecommendations['热量(kcal)']}kcal | 
+                       蛋白质：${dailyRecommendations['蛋白质(g)']}g | 
+                       脂肪：${dailyRecommendations['脂肪(g)']}g | 
+                       碳水化合物：${dailyRecommendations['碳水化合物(g)']}g
+                    </p>
+                </div>
+            `;
+            
+            resultContainer.innerHTML = html;
+        }
+
+        // 登录功能
+        function login() {
+            document.getElementById('loginOverlay').style.display = 'flex';
+            document.getElementById('loginOverlay').style.opacity = '1';
+            document.body.style.overflow = 'hidden';
+        }
+
+        // 注册功能
+        function register() {
+            alert('注册功能待开发。');
+        }
+
+        // 轮播相关代码
+        const dailyPhotos = [
+            "images/day1.jpg",
+            "images/day2.jpg",
+            "images/day3.jpg",
+            "images/day4.jpg",
+            "images/day5.jpg",
+            "images/day6.jpg",
+            "images/day7.jpg"
+        ];
+        let currentDay = 1;
+        let carouselTimer;
+        let isTransitioning = false;
+
+        // 初始化轮播图
+        function initCarousel() {
+            const photosContainer = document.getElementById('carouselPhotos');
+            photosContainer.innerHTML = '';
+            
+            dailyPhotos.forEach((photoUrl, index) => {
+                const img = document.createElement('img');
+                img.src = photoUrl;
+                img.className = 'carousel-photo';
+                img.alt = `第 ${index + 1} 天食谱图`;
+                
+                img.onerror = function() {
+                    console.log(`图片 ${photoUrl} 加载失败`);
+                    this.src = `https://picsum.photos/1440/1900?random=${index + 1}`;
+                    this.alt = `第 ${index + 1} 天食谱图（备用）`;
+                };
+                
+                photosContainer.appendChild(img);
+            });
+            startAutoCarousel();
+        }
+
+        // 切换轮播图片
+        function switchDay(step) {
+            if (isTransitioning) {
+                return;
+            }
+            
+            isTransitioning = true;
+            currentDay = currentDay + step;
+            if (currentDay < 1) {
+                currentDay = dailyPhotos.length;
+            } else if (currentDay > dailyPhotos.length) {
+                currentDay = 1;
+            }
+            
+            document.getElementById('currentDay').textContent = currentDay;
+            const containerWidth = document.querySelector('.carousel-container').offsetWidth;
+            document.getElementById('carouselPhotos').style.transform = `translateX(-${(currentDay - 1) * containerWidth}px)`;
+            
+            clearInterval(carouselTimer);
+            startAutoCarousel();
+            
+            setTimeout(() => {
+                isTransitioning = false;
+            }, 500);
+        }
+
+        // 启动自动轮播
+        function startAutoCarousel() {
+            carouselTimer = setInterval(() => {
+                switchDay(1);
+            }, 5000);
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            showSection('input');
+            initCarousel();
+        });
+    </script>
+
+
+</body>
+</html>
